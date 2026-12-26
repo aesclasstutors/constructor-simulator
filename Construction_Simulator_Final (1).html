@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Room and Dorm Construction Simulator</title>
+<meta name="claude:search" content="A construction planner for rooms and dorms in India. Enter plot size in square feet and choose amenities to see a 2D floor plan, a rotatable 3D view and an itemised cost estimate in rupees, then record money already spent. Also known as a house construction cost calculator.">
+<style>
+:root{--bg:#f4f2ee;--card:#fff;--ink:#1f2430;--mut:#646b78;--line:#ddd8cf;--acc:#b4532a;--warn:#8a5a00;--warnbg:#fff3d6}
+@media(prefers-color-scheme:dark){:root{--bg:#15171c;--card:#1e2128;--ink:#e8e6e1;--mut:#9aa1ad;--line:#343944;--acc:#e58a5e;--warn:#f0c46a;--warnbg:#3a2f15}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+.wrap{max-width:1180px;margin:auto;padding:16px}h1{margin:4px 0;font-size:1.5rem}h2{font-size:1.05rem;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px;min-width:0}
+.sub,small{color:var(--mut)}input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+button{cursor:pointer}button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Room &amp; Dorm Construction Simulator</h1>
+<div class="sub">Plan before you build: enter your plot, see it in 2D and 3D, and get an approximate cost at Indian rates.</div>
+<p style="background:var(--warnbg);color:var(--warn);padding:8px 12px;border-radius:6px;font-size:.88rem">All dimensions, layouts and construction costs are preliminary estimates. Actual site conditions, structural requirements, local regulations and construction costs must be verified by a qualified architect or engineer before construction.</p>
+<style>.grid{display:grid;grid-template-columns:330px minmax(0,1fr);gap:14px;margin-top:14px}@media(max-width:800px){.grid{grid-template-columns:minmax(0,1fr)}}
+.f{display:grid;grid-template-columns:1fr 1fr;gap:8px}.f label{font-size:.82rem;color:var(--mut);display:flex;flex-direction:column;justify-content:end;gap:3px}.f input,.f select{width:100%}.full{grid-column:1/-1}
+.am{display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:.88rem}</style>
+<div class="grid">
+<div>
+<div class="card"><h2>1. Plot</h2><div class="f">
+<label>Plot area (sq ft)<input id="area" type="number" value="1200" min="100"></label>
+<label>Plot width, road side (ft)<input id="pw" type="number" value="30" min="8"></label>
+<label>Front gap (ft)<input id="sf" type="number" value="5" min="0"></label>
+<label>Rear gap (ft)<input id="sb" type="number" value="3" min="0"></label>
+<label>Side gap, each (ft)<input id="ss" type="number" value="2" min="0"></label>
+<label>City / location<select id="city"></select></label>
+</div></div>
+<div class="card"><h2>2. Room or dorm</h2><div class="f">
+<label>Type<select id="type"><option value="dorm">Dormitory</option><option value="room">Private rooms with corridor</option></select></label>
+<label class="dm">People<input id="ppl" type="number" value="10" min="1" max="200"></label>
+<label class="rm">Number of rooms<input id="nr" type="number" value="4" min="1" max="60"></label>
+<label class="rm">People per room<input id="ppr" type="number" value="1" min="1" max="4"></label>
+<label class="rm">Bathrooms<select id="bm"><option value="att">Attached to each room</option><option value="com">Common</option></select></label>
+<label class="rm">Room width (ft)<input id="rw" type="number" placeholder="auto"></label>
+<label class="rm">Room depth (ft)<input id="rd" type="number" placeholder="auto"></label>
+<label>Floors<select id="floors"><option value="1">Ground only</option><option value="2">G + 1</option><option value="3">G + 2</option></select></label>
+<label>Quality<select id="q"><option value="0">Basic</option><option value="1" selected>Standard</option><option value="2">Premium</option></select></label>
+<label class="dm">Building width (ft)<input id="bw" type="number" placeholder="max"></label>
+<label class="dm">Building depth (ft)<input id="bd" type="number" placeholder="max"></label>
+<label id="bl">Common bathrooms per floor<input id="baths" type="number" value="2" min="0" max="10"></label>
+<label>Bed type<select id="bed"><option value="single">Single beds</option><option value="bunk">Bunk beds</option></select></label>
+<label class="full">Civil rate, ₹ per sq ft before local factor (editable estimate)<input id="rate" type="number" placeholder="auto"></label>
+</div></div>
+<div class="card"><h2>3. Rate sources &amp; local adjustment</h2>
+<div class="f">
+<label class="full">Local cost factor (editable; unverified estimate)<input id="cityFactor" type="number" min="0.5" max="2" step="0.01" value="1"></label>
+</div>
+<p class="sub" style="font-size:.86rem">The civil rate above and amenity/item rates remain editable planning assumptions unless you replace them with a local contractor quote. The local factor is not an official index.</p>
+<div style="font-size:.88rem;border-top:1px solid var(--line);padding-top:8px">
+<b>Official comparison reference — CPWD Plinth Area Rates 2025</b><br>
+Published July 2025; rate base date 01-Apr-2025. Hostel benchmark, 3.0 m floor height:
+<ul>
+<li>RCC framed structure: ₹24,410/m² (about ₹2,268/sq ft).</li>
+<li>Composite structure: ₹20,750/m² (about ₹1,928/sq ft).</li>
+</ul>
+These are official plinth-area reference rates, not live private-market quotes. Their scope and specification basis differ from this simulator's simplified cost model, so they are shown for comparison only and are <b>not automatically applied</b>.
+<p><a href="https://cpwd.gov.in/Publication/PLINTH_AREA_RATES_2025.pdf" target="_blank" rel="noopener">Open CPWD Plinth Area Rates 2025 (PDF)</a></p>
+<b>Karnataka PWD rate updates</b><br>
+The official portal lists Common Schedule of Rates 2026–27 quarterly issue rates, including Q2 effective 04-Jul-2026. These are item/issue rates, not a single hostel ₹/sq-ft rate.
+<p><a href="https://kpwd.karnataka.gov.in/85/2026-27/en" target="_blank" rel="noopener">Open Karnataka PWD 2026–27 rate portal</a></p>
+<small>Source check date: 26-Dec-2026. Sources are references for manual review; this offline file does not fetch updates.</small>
+</div></div>
+<div class="card"><h2>4. Amenities</h2><div class="am" id="am"></div></div>
+</div>
+<div style="min-width:0">
+<style>.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.stats div{border-left:3px solid var(--acc);padding-left:8px}.stats b{display:block;font-size:1.25rem}
+#warn div{background:var(--warnbg);color:var(--warn);padding:6px 10px;border-radius:6px;margin-top:8px;font-size:.88rem}</style>
+<div class="card"><div class="stats" id="stats"></div><div id="warn"></div></div>
+<style>.bar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}#plan svg{width:100%;height:auto;max-height:560px;display:block}#c3{width:100%;height:440px;display:block;touch-action:none;cursor:grab}</style>
+<div class="card"><div class="bar"><button id="b2" class="on">2D plan</button><button id="b3">3D inside</button><button id="bx">3D outside</button></div>
+<div id="plan"></div><div id="v3" hidden><canvas id="c3"></canvas><small>Drag to rotate and tilt. Inside view shows one typical floor.</small> <button id="zi">Zoom in</button> <button id="zo">Zoom out</button></div></div>
+<style>.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.86rem}td,th{border-bottom:1px solid var(--line);padding:5px;text-align:right;white-space:nowrap}td:first-child,th:first-child{text-align:left;white-space:normal}th{color:var(--mut);font-weight:500}td input{width:96px;text-align:right;padding:3px 5px}tr.tot td{font-weight:700}.over{color:#d64545}</style>
+<style>#chk td{white-space:normal;text-align:left;vertical-align:top}.st{font-weight:700;white-space:nowrap}.OK{color:#2f8f4e}.Review{color:var(--warn)}.Problem{color:#d64545}</style>
+<div class="card"><h2>Planning Checks</h2>
+<small>Practical rules of thumb, not NBC or local-authority compliance certification. Change the two limits to suit your project.</small>
+<div class="f" style="margin:8px 0"><label>Minimum floor space per person (sq ft)<input id="minA" type="number" value="50" min="20"></label><label>Minimum passage width (ft)<input id="minP" type="number" value="3" min="2" step="0.5"></label></div>
+<div class="scroll"><table id="chk"></table></div>
+<h2 style="margin-top:14px">Floor-wise areas</h2><div class="scroll"><table id="fl"></table></div>
+<small>Hatched areas on the 2D plan have no assigned use. Areas are measured from the simplified layout and include wall thickness.</small></div>
+<div class="card"><h2>5. Cost estimate and spending tracker</h2>
+<small>Change any unit rate to match your local quotes. Enter what you have already paid under “Spent”.</small>
+<div class="scroll"><table><thead><tr><th>Item</th><th>Qty</th><th>Rate ₹</th><th>Estimate ₹</th><th>Spent ₹</th><th>Balance ₹</th></tr></thead><tbody id="tb"></tbody></table></div>
+<p><button id="pdf" class="on" hidden>Download PDF report</button> <button id="copy">Copy summary</button> <button id="reset">Reset rates and spending</button> <button id="resetplan">Reset plot and design</button> <small id="msg"></small></p></div>
+<div class="card"><small><b>Planning estimate only.</b> This is not a quotation or verified private-market rate survey. Basic/standard/premium civil defaults, item/amenity rates, work-stage percentages, design/approval fee, contingency and local adjustment factors are editable planning assumptions. The CPWD PAR 2025 figures shown above are official reference benchmarks dated 01-Apr-2025, not live rates and not automatically applied; their scope may differ from this simplified model. Karnataka PWD quarterly issue rates are item rates, not a direct per-sq-ft private construction quote. No automatic online rate updates occur. Land, loan interest and utility connection fees are excluded. Ask whether a contractor's quote includes GST. Setbacks, floor limits and hostel permissions vary by local authority, and the drawing is not a structural design: have a licensed architect or engineer approve plans and check local rules before building.</small></div>
+</div></div></div>
+<script>
+const $=id=>document.getElementById(id), R=Math.round, inr=n=>'₹'+R(n).toLocaleString('en-IN');
+const short=n=>n>=1e7?'₹'+(n/1e7).toFixed(2)+' Cr':n>=1e5?'₹'+(n/1e5).toFixed(2)+' lakh':inr(n);
+const CITY=[['All-India average',1],['Mumbai / MMR',1.3],['Delhi NCR',1.15],['Bengaluru',1.12],['Pune',1.04],['Hyderabad',1.02],['Chennai',1.08],['Kolkata',.97],['Ahmedabad',.98],['Tier-2 city',.92],['Town / rural',.85]];
+CITY.forEach((c,i)=>$('city').add(new Option(c[0],i)));
+const AM=[['mattress','Mattresses',1],['locker','Wardrobes / lockers',1],['desk','Study table + chair',1],['fan','Ceiling fans',1],['ac','Air conditioners',0],['geyser','Geysers',1],['kitchen','Kitchen',1],['balcony','Front balcony',0],['ceil','False ceiling',0],['tank','Water tanks',1],['septic','Septic tank',0],['bore','Borewell',0],['wall','Compound wall',0],['solar','Solar 3 kW',0],['inv','Power backup',0],['cctv','CCTV',0],['wifi','Wi-Fi router',1],['ro','Water purifier',1],['fire','Fire extinguishers',1]];
+AM.forEach(a=>$('am').insertAdjacentHTML('beforeend',`<label><input type="checkbox" id="a_${a[0]}" ${a[2]?'checked':''}> ${a[1]}</label>`));
+const FIELDS=['area','pw','sf','sb','ss','city','cityFactor','type','ppl','floors','q','bw','bd','baths','bed','rate','nr','ppr','bm','rw','rd',...AM.map(a=>'a_'+a[0]),'minA','minP'];
+const DEF={};FIELDS.forEach(i=>DEF[i]=$(i).type==='checkbox'?$(i).checked:$(i).value);
+let spent={},rates={};
+try{const s=JSON.parse(localStorage.getItem('dormsim')||'null');if(s){spent=s.spent||{};rates=s.rates||{};FIELDS.forEach(i=>{if(i in s.f){const e=$(i);e.type==='checkbox'?e.checked=s.f[i]:e.value=s.f[i]}});if(!('cityFactor' in (s.f||{})))$('cityFactor').value=CITY[+$('city').value][1]}}catch(e){}
+const save=()=>{try{const f={};FIELDS.forEach(i=>f[i]=$(i).type==='checkbox'?$(i).checked:$(i).value);localStorage.setItem('dormsim',JSON.stringify({f,spent,rates}))}catch(e){}};
+const num=(id,d,min,max)=>{let v=parseFloat($(id).value);if(!isFinite(v))v=d;return Math.min(max,Math.max(min,v))};
+const has=k=>$('a_'+k).checked;
+let M,rows=[],total=0,view='2',az=-0.6,el=0.75,zoom=1;
+
+function model(){
+ const w=[];const area=num('area',1200,100,1e6),pw=num('pw',30,8,1000),pd=area/pw;
+ const sf=num('sf',5,0,100),sb=num('sb',3,0,100),ss=num('ss',2,0,100);
+ const maxW=Math.max(0,pw-2*ss),maxD=Math.max(0,pd-sf-sb);
+ const floors=+$('floors').value,q=+$('q').value,room=$('type').value==='room';
+ const att=room&&$('bm').value==='att',nr=R(num('nr',1,1,60)),ppr=R(num('ppr',1,1,4));
+ const baths=att?0:R(num('baths',0,0,10)),bunk=$('bed').value==='bunk'||(room&&ppr>2);
+ const ppl=room?nr*ppr:R(num('ppl',1,1,200));
+ document.querySelectorAll('.rm').forEach(e=>e.style.display=room?'':'none');
+ document.querySelectorAll('.dm').forEach(e=>e.style.display=room?'none':'');
+ $('bl').style.display=att?'none':'';
+ const items=[],walls=[],doors=[],wins=[];let W=0,D=0,bal=0,beds=0,doorX=0,rooms=0,rw=0,rd=0,sd=0;
+ const svc=[];if(floors>1)svc.push(['Stairs',7]);for(let i=0;i<baths;i++)svc.push(['Bath',5]);if(has('kitchen'))svc.push(['Kitchen',8]);
+ const sum=svc.reduce((a,x)=>a+x[1],0);
+ const H=(x,y,len,gap)=>{if(gap==null)walls.push({x,y,w:len,d:.35});else{walls.push({x,y,w:gap-x,d:.35},{x:gap+2.5,y,w:x+len-gap-2.5,d:.35});doors.push({x:gap,y,v:0})}};
+ const V=(x,y,len,gap)=>{if(gap==null)walls.push({x,y,w:.35,d:len});else{walls.push({x,y,w:.35,d:gap-y},{x,y:gap+3,w:.35,d:y+len-gap-3});doors.push({x,y:gap,v:1})}};
+ const service=()=>{const k=Math.min(1,W/(sum||1));if(k<.85)w.push('Bathrooms, stairs and kitchen are cramped at this width.');
+  let x=0;svc.forEach(([t,n])=>{const bw=n*k;items.push({t,x,y:0,w:bw,d:sd});if(t!=='Stairs'){H(x,sd-.35,bw,x+Math.max(.4,(bw-2.5)/2));V(x+bw-.35,0,sd)}x+=bw})};
+ if(!room){
+  W=Math.min(maxW,num('bw',maxW,0,1000));D=Math.min(maxD,num('bd',maxD,0,1000));
+  if(+$('bw').value>maxW||+$('bd').value>maxD)w.push(`Building size was limited to the buildable ${maxW.toFixed(1)} × ${maxD.toFixed(1)} ft.`);
+  if(W<8||D<10){W=D=0;w.push('The buildable space is too small (need at least 8 × 10 ft). Enlarge the plot or reduce the gaps.')}
+  else{
+   bal=has('balcony')&&D>=16?4:0;doorX=W/2;
+   sd=svc.length?Math.min(floors>1?10:7,(D-bal)*.45):0;service();
+   const per=Math.ceil(ppl/floors),cw=5,rh=8.75,cols=Math.floor((W-.5)/cw),cap=Math.max(0,cols*Math.floor((D-bal-sd-3)/rh));
+   const n=Math.min(bunk?Math.ceil(per/2):per,cap),gx=(W-cols*cw)/2;
+   for(let i=0;i<n;i++){const x=gx+(i%cols)*cw+.3,y=sd+.5+Math.floor(i/cols)*rh;
+    items.push({t:'Bed',x,y,w:3,d:6.25,bunk});if(has('locker'))items.push({t:'Locker',x,y:y+6.5,w:1.6,d:1.6});if(has('desk'))items.push({t:'Desk',x:x+1.9,y:y+6.5,w:2.2,d:1.4})}
+   beds=Math.min(ppl,Math.min(per,n*(bunk?2:1))*floors);
+   if(beds<ppl)w.push(`Only ${beds} of ${ppl} people fit comfortably. Try bunk beds, more floors or a bigger building.`);
+   for(let y=sd+2;y+3<D-bal;y+=7)wins.push({y,s:0},{y,s:1});
+  }
+ }else{
+  const minW=att?11.25:9,minD=ppr>1?11:10;
+  rw=num('rw',att?12:10,minW,40);rd=num('rd',minD,minD,40);
+  if((+$('rw').value&&+$('rw').value<minW)||(+$('rd').value&&+$('rd').value<minD))w.push(`Room size was raised to at least ${minW} × ${minD} ft so the furniture fits.`);
+  if(!+$('rw').value&&maxW<2*rw+3.5&&maxW>=2*minW+3.5)rw=(maxW-3.5)/2;
+  let sides=maxW>=2*rw+3.5?2:1;
+  if(maxW<rw+3.5)rw=maxW-3.5;
+  sd=svc.length?(floors>1?10:7):0;
+  const per=Math.ceil(nr/floors);
+  const rowsMax=Math.floor((maxD-sd)/rd);
+  if(rw<minW||rowsMax<1){w.push(`The plot is too small for one ${minW} × ${minD} ft room with a passage. Enlarge the plot, reduce the gaps or choose Dormitory.`)}
+  else{
+   const n=Math.min(per,rowsMax*sides),used=Math.ceil(n/sides);if(n<2)sides=1;
+   W=Math.min(maxW,Math.max(sides*rw+3.5,sum));
+   bal=has('balcony')&&maxD-sd-used*rd>=4?4:0;D=sd+used*rd+bal;
+   const cx=rw,cw=W-sides*rw;doorX=cx+cw/2;service();
+   for(let i=0;i<n;i++){
+    const right=i%sides===1,y=sd+Math.floor(i/sides)*rd,x0=right?W-rw:0;
+    const X=(u,len)=>right?W-u-len:u;
+    items.push({t:'Room '+(i+1),room:1,x:x0,y,w:rw,d:rd});
+    V(right?W-rw:rw-.35,y,rd,y+rd-3.6);
+    H(x0,y+rd-.35,rw);if(!i||i===1&&sides===2)H(x0,y,rw);
+    if(att){items.push({t:'Bath',attached:1,x:X(rw-5,5),y,w:5,d:5.2});H(X(rw-5,5),y+5.2,5,X(rw-5,5)+1.2);V(X(rw-5,.35),y,5.2)}
+    const nb=bunk?Math.ceil(ppr/2):ppr;
+    for(let k=0;k<nb;k++)items.push({t:'Bed',x:X(.1,6.1),y:y+(k?rd-3.6:.4),w:6.1,d:3,bunk:bunk&&(k*2+1<ppr),flat:1,head:right?1:0});
+    for(let k=0;k<ppr;k++){
+     if(has('locker'))items.push({t:'Locker',x:X(.4+k*1.45,1.4),y:y+3.7,w:1.4,d:1.5});
+     if(has('desk'))items.push({t:'Desk',x:X(.4+k*(rw-1)/Math.max(4,ppr),2),y:y+5.6,w:2,d:1.3})}
+    wins.push({y:y+rd/2-1.5,s:right?1:0});
+   }
+   rooms=Math.min(nr,n*floors);beds=rooms*ppr;
+   if(rooms<nr)w.push(`Only ${rooms} of ${nr} rooms fit. Add a floor, reduce the room size or enlarge the plot.`);
+   if(att&&!rooms)w.push('No rooms fit.');
+   if(!att&&!baths)w.push('No bathroom is included.');
+  }
+ }
+ if(!room&&W&&!baths)w.push('No bathroom is included.');
+ if(!att&&baths&&beds/floors/baths>8)w.push('More than 8 people share each bathroom. Consider adding one.');
+ if(has('balcony')&&W&&!bal)w.push('No space left for a balcony.');
+ const attCount=items.filter(i=>i.attached).length;
+ const bathTotal=W?(att?Math.min(rooms,attCount*floors):baths*floors):0;
+ const partFt=walls.reduce((a,v)=>a+Math.max(v.w,v.d),0)*floors;
+ M={area,pw,pd,sf,sb,ss,W,D,bal,floors,q,ppl,baths,bunk,room,att,items,walls,doors,wins,w,beds,doorX,rooms,rw,rd,bathTotal,partFt,nd:doors.length*floors,ppr};
+}
+
+function cost(){
+ const {W,D,floors,q,ppl,baths,bunk}=M,fp=W*D,bua=fp*floors,n=M.beds,P=a=>a[q];
+ const rate=num('rate',P([1600,2100,2900]),500,20000)*num('cityFactor',CITY[+$('city').value][1],0.5,2);
+ rows=[];const add=(id,name,qty,r)=>{if(qty>0)rows.push({id,name,qty:R(qty),def:R(r)})};
+ [['found','Foundation and plinth',12],['rcc','RCC columns, beams, slabs',25],['brick','Brickwork and plaster',17],['floor','Flooring and tiling',11],['door','Doors and windows',11],['elec','Electrical wiring',8],['plumb','Plumbing and sanitary lines',8],['paint','Painting and waterproofing',8]].forEach(s=>add(s[0],s[1]+' (sq ft)',bua,rate*s[2]/100));
+ add('bathfx','Bathroom fittings',M.bathTotal,P([30000,50000,90000]));
+ const beds=M.room?M.rooms*(bunk?Math.ceil(M.ppr/2):M.ppr):bunk?Math.ceil(n/2):n;
+ if(M.room){add('part','Extra room walls (running ft)',M.partFt,P([700,1000,1500]));add('idoor','Extra room and bathroom doors',M.nd,P([7000,11000,20000]))}
+ add(bunk?'bunk':'cot',bunk?'Bunk beds':'Single beds',beds,bunk?P([12000,18000,30000]):P([6500,10000,18000]));
+ const am=(k,id,name,qty,r)=>{if(has(k)&&fp)add(id,name,qty,r)};
+ const rooms=M.room?M.rooms+floors:Math.max(1,Math.ceil(fp/130))*floors;
+ am('mattress','mattress','Mattress and pillow',n,P([3000,5000,9000]));
+ am('locker','locker','Wardrobe / locker',n,P([4000,7000,15000]));
+ am('desk','desk','Study table and chair',n,P([3500,6000,12000]));
+ am('fan','fan','Ceiling fans',rooms,P([1800,2800,5000]));
+ am('ac','ac','1.5 ton AC, installed',M.room?M.rooms:Math.ceil(fp/200)*floors,P([34000,42000,55000]));
+ am('geyser','geyser','Geysers',M.bathTotal,P([6000,9000,14000]));
+ am('kitchen','kitchen','Kitchen platform and cabinets',floors,P([45000,90000,200000]));
+ am('ceil','ceil','False ceiling (sq ft)',bua,P([80,110,180]));
+ am('tank','tank','1000 L water tank',Math.max(1,Math.ceil(ppl/7)),P([8000,10000,14000]));
+ am('septic','septic','Septic tank',1,P([50000,70000,100000]));
+ am('bore','bore','Borewell with pump',1,P([120000,160000,220000]));
+ am('wall','wall','Compound wall (running ft)',2*(M.pw+M.pd),P([900,1300,2000]));
+ am('solar','solar','3 kW rooftop solar, before subsidy',1,P([160000,190000,230000]));
+ am('inv','inv','Inverter and battery',1,P([30000,48000,75000]));
+ am('cctv','cctv','CCTV, 4 cameras',1,P([18000,28000,50000]));
+ am('wifi','wifi','Wi-Fi router and cabling',floors,P([3000,5000,9000]));
+ am('ro','ro','Water purifier',floors,P([10000,16000,28000]));
+ am('fire','fire','Fire extinguishers',2*floors,P([1800,2500,4000]));
+ const amt=r=>r.qty*(rates[r.id+q]??r.def),sub=rows.reduce((a,r)=>a+amt(r),0);
+ add('fees','Design, approvals and supervision (5%)',sub?1:0,sub*.05);
+ add('cont','Contingency (7%)',sub?1:0,sub*.07);
+ total=rows.reduce((a,r)=>a+amt(r),0);return {bua,fp}
+}
+
+function table(){
+ const q=M.q,keys=rows.map(r=>r.id);let S=0,h='';
+ rows.forEach(r=>{const rt=rates[r.id+q]??r.def,e=r.qty*rt,s=+spent[r.id]||0,fixed=r.id==='fees'||r.id==='cont';S+=s;
+  h+=`<tr><td>${r.name}</td><td>${r.qty.toLocaleString('en-IN')}</td><td>${fixed?'—':`<input type="number" min="0" data-r="${r.id+q}" value="${rt}">`}</td><td>${inr(e)}</td><td><input type="number" min="0" data-s="${r.id}" value="${spent[r.id]??''}"></td><td class="${s>e?'over':''}">${inr(e-s)}</td></tr>`});
+ const other=Object.keys(spent).filter(k=>!keys.includes(k)).reduce((a,k)=>a+(+spent[k]||0),0);
+ if(other){h+=`<tr><td>Spent on items no longer selected</td><td></td><td></td><td>₹0</td><td>${inr(other)}</td><td class="over">${inr(-other)}</td></tr>`;S+=other}
+ h+=`<tr class="tot"><td>Total</td><td></td><td></td><td>${inr(total)}</td><td>${inr(S)}</td><td class="${S>total?'over':''}">${inr(total-S)}</td></tr>`;
+ $('tb').innerHTML=h;return S
+}
+
+const COL={Bed:'#5b84b1',Locker:'#9a7650',Desk:'#c4a062',Bath:'#6fb7c4',Kitchen:'#d98c5f',Stairs:'#999999'};
+function plan(){
+ const {pw,pd,W,D,ss,sb,sf,bal,items}=M,m=4,u=Math.max(pw,pd)/100,ox=(pw-W)/2,oy=sb;
+ const tx=(x,y,t,s,c='currentColor')=>`<text x="${x}" y="${y}" font-size="${s}" text-anchor="middle" fill="${c}">${t}</text>`;
+ let s=`<svg viewBox="${-m*u*2} ${-m*u} ${pw+m*u*4} ${pd+m*u*3}" role="img" aria-label="Floor plan"><rect width="${pw}" height="${pd}" fill="#7a9e6a22" stroke="#7a9e6a" stroke-width="${u*.4}" stroke-dasharray="${u*2}"/>`;
+ s+=tx(pw/2,-u*1.2,`Plot ${pw} × ${pd.toFixed(1)} ft`,u*3)+tx(pw/2,pd+u*4,'▲ ROAD / FRONT',u*3);
+ if(W){s+=`<g transform="translate(${ox} ${oy})"><rect width="${W}" height="${D}" fill="#8881" stroke="currentColor" stroke-width=".75"/>`;
+  if(bal)s+=`<rect y="${D-bal}" width="${W}" height="${bal}" fill="#8883"/>`+tx(W/2,D-bal/2+.5,'Balcony',1.4);
+  items.forEach(i=>{const svc=!i.room&&(i.t==='Bath'||i.t==='Kitchen'||i.t==='Stairs');
+   if(i.room){const lx=i.x?i.x+2.6:i.x+i.w-2.6;s+=tx(lx,i.y+i.d-1.9,i.t,.9)+tx(lx,i.y+i.d-.8,`${+i.w.toFixed(1)}×${+i.d.toFixed(1)} ft`,.8);return}
+   s+=`<rect x="${i.x}" y="${i.y}" width="${i.w}" height="${i.d}" fill="${COL[i.t]}${svc?'55':''}" stroke="currentColor" stroke-width=".12"/>`;
+   if(svc)s+=tx(i.x+i.w/2,i.y+i.d/2,i.t,Math.min(1.5,i.w/4));
+   if(i.t==='Stairs')for(let y=1;y<i.d;y+=1)s+=`<line x1="${i.x}" x2="${i.x+i.w}" y1="${y}" y2="${y}" stroke="currentColor" stroke-width=".08"/>`;
+   if(i.t==='Bed')s+=(i.flat?`<rect x="${i.head?i.x+i.w-1.5:i.x+.3}" y="${i.y+.4}" width="1.2" height="2.2" fill="#fff"/>`:`<rect x="${i.x+.4}" y="${i.y+.3}" width="2.2" height="1.2" fill="#fff"/>`)+(i.bunk?tx(i.x+i.w/2,i.y+i.d/2+.6,'×2',1.4,'#fff'):'')});
+  (M.unused||[]).forEach(r=>{s+=`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" fill="#e0a80033" stroke="#b07d00" stroke-width=".2" stroke-dasharray=".8"/><path d="M${r.x} ${r.y+r.d}L${r.x+r.w} ${r.y}" stroke="#b07d00" stroke-width=".15"/>`+(r.w>=4&&r.d>=2?tx(r.x+r.w/2,r.y+r.d/2,'Unused',1.1):'')});
+  M.walls.forEach(v=>s+=`<rect x="${v.x}" y="${v.y}" width="${v.w}" height="${v.d}" fill="currentColor"/>`);
+  M.doors.forEach(o=>{s+=o.v?`<path d="M${o.x} ${o.y}h2.6A2.6 2.6 0 0 1 ${o.x} ${o.y+2.6}" fill="none" stroke="#b4532a" stroke-width=".18"/>`:`<path d="M${o.x} ${o.y}v-2.3A2.3 2.3 0 0 1 ${o.x+2.3} ${o.y}" fill="none" stroke="#b4532a" stroke-width=".18"/>`});
+  s+=`<line x1="${M.doorX-1.75}" x2="${M.doorX+1.75}" y1="${D-bal}" y2="${D-bal}" stroke="#b4532a" stroke-width="1.2"/>`+tx(M.doorX,D-bal-.9,M.room?'Entry':'Door',1.1);
+  M.wins.forEach(v=>s+=`<path d="M${v.s?W:0} ${v.y}v3" stroke="#49a0e8" stroke-width="1"/>`);
+  s+=tx(W/2,D+u*3,`${W.toFixed(1)} ft wide × ${D.toFixed(1)} ft deep`,u*2.5)+'</g>'}
+ $('plan').innerHTML=s+'</svg>'
+}
+
+function draw3(){
+ const c=$('c3'),r=c.getBoundingClientRect();if(!r.width)return;const dpr=devicePixelRatio||1;c.width=r.width*dpr;c.height=r.height*dpr;const g=c.getContext('2d');g.scale(dpr,dpr);
+ const {pw,pd,W,D,sb,bal,items,floors}=M,out=view==='x';
+ const ca=Math.cos(az),sa=Math.sin(az),ce=Math.cos(el),se=Math.sin(el);
+ const hz=out?floors*10+4:4,sc=Math.min(r.width*.95/Math.hypot(pw,pd),r.height*.9/(Math.hypot(pw,pd)*se+hz*ce))*zoom;
+ const P=(x,y,z)=>{const X=x-pw/2,Y=y-pd/2,a=X*ca-Y*sa,b=X*sa+Y*ca;return [r.width/2+a*sc,r.height/2+(b*se-(z-(out?hz/2:2))*ce)*sc,b*ce+z*se]};
+ const poly=(pts,col,sh)=>{g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath();g.fillStyle=col;g.fill();if(sh){g.fillStyle=`rgba(0,0,0,${sh})`;g.fill()}g.strokeStyle='rgba(0,0,0,.18)';g.stroke()};
+ poly([P(0,0,0),P(pw,0,0),P(pw,pd,0),P(0,pd,0)],'#8fae7c');
+ if(!W)return;const ox=(pw-W)/2,oy=sb,F=[];
+ poly([P(ox,oy,0),P(ox+W,oy,0),P(ox+W,oy+D,0),P(ox,oy+D,0)],'#d9d2c4');
+ function box(x,y,z,w,d,h,col){x+=ox;y+=oy;
+  const v=(i,j,k)=>P(x+i*w,y+j*d,z+k*h);
+  [[[0,0,1],[1,0,1],[1,1,1],[0,1,1],0,0,1,0],[[0,0,0],[1,0,0],[1,0,1],[0,0,1],0,-1,0,.3],[[0,1,0],[1,1,0],[1,1,1],[0,1,1],0,1,0,.08],[[0,0,0],[0,1,0],[0,1,1],[0,0,1],-1,0,0,.2],[[1,0,0],[1,1,0],[1,1,1],[1,0,1],1,0,0,.16]].forEach(f=>{
+   if((f[4]*sa+f[5]*ca)*ce+f[6]*se<=0)return;const p=f.slice(0,4).map(q=>v(...q));F.push({p,col,sh:f[7],z:p.reduce((a,q)=>a+q[2],0)/4})})}
+ const split=(x,y,z,w,d,h,col)=>{const nx=Math.ceil(w/3),ny=Math.ceil(d/3);for(let i=0;i<nx;i++)for(let j=0;j<ny;j++)box(x+i*w/nx,y+j*d/ny,z,w/nx,d/ny,h,col)};
+ const wall=(z,h)=>{split(0,0,z,W,.6,h,'#c9785a');split(0,0,z,.6,D-bal,h,'#d68a68');split(W-.6,0,z,.6,D-bal,h,'#d68a68');split(0,D-bal-.6,z,M.doorX-1.75,.6,h,'#c9785a');split(M.doorX+1.75,D-bal-.6,z,W-M.doorX-1.75,.6,h,'#c9785a')};
+ if(out){
+  for(let f=0;f<floors;f++){const z=f*10;wall(z,9.4);if(f)split(M.doorX-1.75,D-bal-.6,z,3.5,.6,9.4,'#c9785a');split(-.3,-.3,z+9.4,W+.6,D+.6,.6,'#e8e2d6');
+   for(let x=2;x+3<W;x+=6)if(f||Math.abs(x+1.5-M.doorX)>4)box(x,D-bal-.05,z+3,3,.15,4,'#5da9e9');
+   M.wins.forEach(v=>box(v.s?W-.05:-.1,v.y,z+3,.15,3,4,'#5da9e9'));
+   if(!f)box(M.doorX-1.75,D-bal-.4,0,3.5,.3,7,'#6b4a30');
+   if(bal)split(0,D-.3,z,W,.3,3,'#8a8f98')}
+  if(has('tank'))box(1,1,floors*10,4,4,4,'#3b3f46');
+  if(has('solar'))for(let i=0;i<3&&6+i*4+3<W;i++)box(6+i*4,1,floors*10+1,3.4,6,.3,'#1d3b66');
+ }else{
+  wall(0,4);if(bal)split(0,D-.3,0,W,.3,2.5,'#8a8f98');
+  M.walls.forEach(v=>split(v.x,v.y,0,v.w,v.d,3.5,'#e3b9a5'));
+  items.forEach(i=>{if(i.room)return;
+   if(i.t==='Bath')box(i.x+i.w/2-.8,i.y+.8,0,1.6,2.2,1.5,'#ffffff');
+   else if(i.t==='Kitchen')box(i.x+.7,i.y+.7,0,i.w-1.4,2,3,COL.Kitchen);
+   else if(i.t==='Stairs')for(let k=0;k<7;k++)box(i.x+1,i.y+.8+k*(i.d-1)/7,0,i.w-2,(i.d-1)/7,.6*(7-k),COL.Stairs);
+   else if(i.t==='Bed'){box(i.x,i.y,0,i.w,i.d,1.6,COL.Bed);i.flat?box(i.head?i.x+i.w-1.5:i.x+.3,i.y+.4,1.6,1.2,2.2,.4,'#ffffff'):box(i.x+.4,i.y+.3,1.6,2.2,1.2,.4,'#ffffff');if(i.bunk)box(i.x,i.y,4.5,i.w,i.d,.7,'#7ea3c9')}
+   else box(i.x,i.y,0,i.w,i.d,i.t==='Desk'?2.5:4,COL[i.t])})
+ }
+ F.sort((a,b)=>a.z-b.z).forEach(f=>poly(f.p,f.col,f.sh));
+ const t=P(pw/2,pd+2,0);g.fillStyle='#777';g.font='12px system-ui';g.textAlign='center';g.fillText('ROAD',t[0],t[1]);
+}
+
+let summary='';
+let CK=[],FL=[];
+function checks(){
+ const {W,D,bal,items,pw,pd,sf,sb,ss,floors,room,att,area}=M,f=v=>+v.toFixed(1),minA=num('minA',50,20,500),minP=num('minP',3,2,10);
+ const maxW=Math.max(0,pw-2*ss),maxD=Math.max(0,pd-sf-sb),fp=W*D,U=[];
+ const svc=items.filter(i=>!i.room&&!i.attached&&['Bath','Kitchen','Stairs'].includes(i.t)),sd=svc.length?svc[0].d:0,sW=svc.reduce((a,i)=>a+i.w,0);
+ const rm=items.filter(i=>i.room),beds=items.filter(i=>i.t==='Bed');
+ const add=(x,y,w,d)=>{if(w>=1&&d>=1)U.push({x,y,w,d})};
+ if(W){
+  if(sd)add(sW,0,W-sW,sd);
+  if(room&&rm.length){const rw=M.rw,rd=rm[0].d,two=rm.some(r=>r.x>0),used=Math.ceil(rm.length/(two?2:1));
+   if(two&&rm.length%2)add(W-rw,sd+(used-1)*rd,rw,rd);
+   if(W-(two?2:1)*rw>4.5)add(rw+3.5,sd,W-(two?2:1)*rw-3.5,used*rd)}
+  if(!room){const cols=Math.floor((W-.5)/5),n=beds.length,used=cols?Math.ceil(n/cols):0,gx=(W-cols*5)/2,h=used*8.75,ye=sd+.5+h;
+   add(0,ye,W,D-bal-3-ye);
+   if(used){if(gx>=1.5){add(0,sd+.5,gx,h);add(W-gx,sd+.5,gx,h)}if(n%cols)add(gx+(n%cols)*5,ye-8.75,(cols-n%cols)*5,8.75)}}
+ }
+ M.unused=U;const ua=U.reduce((a,r)=>a+r.w*r.d,0);
+ CK=[];const c=(name,st,text)=>CK.push([name,st,text]);
+ c('Plot and construction area',!W?'Problem':'OK',`Plot ${f(pw)} × ${f(pd)} ft. Available after setbacks: ${f(maxW)} × ${f(maxD)} ft (${R(maxW*maxD)} sq ft). Used: ${R(fp)} sq ft.`);
+ c('Setbacks',Math.min(sf,sb,ss)<2?'Review':'OK',`Front ${sf}, rear ${sb}, each side ${ss} ft, as entered. ${Math.min(sf,sb,ss)<2?'A gap under 2 ft limits light, air and maintenance access. ':''}Confirm the required values locally.`);
+ if(!W){c('Other checks','Problem','No building fits yet. Change the plot, setbacks or room size first.');FL=[];return}
+ const perBeds=beds.reduce((a,b)=>a+(b.bunk?2:1),0),per=room?M.ppr:Math.min(perBeds,M.beds);
+ const sp=room?(rm.length?M.rw*rm[0].d/per:0):(per?W*(D-sd-bal)/per:0);
+ c('Room size and occupancy',!sp||sp<minA?'Problem':sp<minA*1.2?'Review':'OK',room?`Room ${f(M.rw)} × ${f(M.rd)} ft, ${M.ppr} per room: ${R(sp)} sq ft per person.`:`Sleeping area gives ${R(sp)} sq ft per person on a full floor.`);
+ const solid=items.filter(i=>['Bed','Locker','Desk'].includes(i.t));
+ const hit=(a,b)=>a.x<b.x+b.w-.05&&b.x<a.x+a.w-.05&&a.y<b.y+b.d-.05&&b.y<a.y+a.d-.05;
+ const clash=solid.filter((a,i)=>a.x<0||a.x+a.w>W+.05||a.y+a.d>D-bal+.05||solid.slice(i+1).some(b=>hit(a,b))||items.some(b=>(b.t==='Bath'||b.t==='Kitchen'||b.t==='Stairs')&&hit(a,b))).length;
+ const want=M.ppl;
+ c('Beds and furniture',M.beds<want||!M.beds?'Problem':clash?'Review':'OK',`${M.beds} of ${want} people have a bed. ${clash?clash+' furniture item(s) overlap or cross a wall.':'No furniture overlaps found.'}`);
+ const baths=items.filter(i=>i.t==='Bath'),kit=items.find(i=>i.t==='Kitchen');
+ const small=baths.some(b=>Math.min(b.w,b.d)<4),share=!att&&M.baths?M.beds/floors/M.baths:0;
+ const kBad=kit&&(Math.min(kit.w,kit.d)<6);
+ c('Bathroom and kitchen',!baths.length?'Problem':small||kBad||share>8?'Review':'OK',(baths.length?`Bathroom ${f(baths[0].w)} × ${f(baths[0].d)} ft${share?`, ${f(share)} people per bathroom`:', attached'}.`:'No bathroom included.')+(kit?` Kitchen ${f(kit.w)} × ${f(kit.d)} ft${kBad?' (under 6 ft on one side)':''}.`:' No kitchen selected.'));
+ const st=items.find(i=>i.t==='Stairs'),pass=room?Math.min(3.5,W-(rm.some(r=>r.x>0)?2:1)*M.rw):2;
+ const stBad=floors>1&&(!st||st.w<6||st.d<9),pBad=room?pass<minP:false;
+ c('Stairs and passage',stBad?'Problem':pBad?'Review':'OK',(floors>1?(st?`Stair space ${f(st.w)} × ${f(st.d)} ft${stBad?'; allow at least 6 × 9 ft for two flights':''}. `:'No stair space. '):'Ground floor only, no stairs needed. ')+(room?`Passage ${f(pass)} ft wide.`:'Gap between bed columns is about 2 ft and cross passage at the entry is 3 ft.'));
+ const area1=room?M.rw*M.rd:W*(D-sd-bal),nw=room?1:M.wins.length,ratio=area1?nw*12/area1:0;
+ c('Doors, windows and ventilation',!nw?'Problem':ratio<.1||ss<2||(sd&&sb<2)?'Review':'OK',`${M.doors.length+1} doors and ${M.wins.length} windows per floor. Window area is about ${R(ratio*100)}% of ${room?'room':'sleeping'} floor area (assumes 3 × 4 ft windows; aim for 10%).${ss<2?' Side windows have little open space outside.':''}${sd&&sb<2?' Rear bathrooms or kitchen have little space for ventilation.':''}`);
+ c('Unused space',ua>fp*.1?'Review':'OK',`${R(ua)} sq ft per floor (${R(100*ua/fp)}% of footprint) has no assigned use. ${R(Math.max(0,maxW*maxD-fp))} sq ft of the available area is not built on.${ua>fp*.1?' Consider a smaller footprint, another bed or room, or storage there.':''}`);
+ FL=[];let left=M.beds,rl=M.rooms;
+ for(let i=0;i<floors;i++){const b=Math.min(per*(room?rm.length:1),left),r=room?Math.min(rm.length,rl):0;left-=b;rl-=r;FL.push([['Ground','First','Second'][i],R(fp),R(fp*(i+1)),room?`${r} / ${b}`:b,R(b?ua:fp)])}
+ const empty=FL.filter(r=>r[4]===R(fp)).length;if(empty){const u=CK[CK.length-1];u[1]='Review';u[2]+=` ${empty} floor(s) have no beds but are still in the cost estimate; reduce the number of floors.`}
+}
+function showChecks(){
+ $('chk').innerHTML=CK.map(c=>`<tr><td>${c[0]}</td><td class="st ${c[1]}">${c[1]}</td><td>${c[2]}</td></tr>`).join('');
+ $('fl').innerHTML=FL.length?`<tr><th>Floor</th><th>Footprint sq ft</th><th>Running total</th><th>${M.room?'Rooms / beds':'Beds'}</th><th>Unused sq ft</th></tr>`+FL.map(r=>'<tr>'+r.map(v=>`<td>${v}</td>`).join('')+'</tr>').join(''):'';
+}
+function update(full=true){
+ model();checks();showChecks();const {bua,fp}=cost();const S=table();
+ const st=[['Estimated cost',total?short(total):'—',total?`likely ${short(total*.9)} to ${short(total*1.15)}`:''],['Built-up area',R(bua).toLocaleString('en-IN')+' sq ft',`${R(fp)} per floor, ${R(100*fp/M.area)}% of plot`],[M.room?'Rooms / beds':'Beds that fit',M.room?`${M.rooms} / ${M.beds}`:M.beds+' of '+M.ppl,M.beds?short(total/M.beds)+' per bed':''],['All-in per sq ft',bua?inr(total/bua):'—',''],['Spent / balance',short(S),(total-S<0?'over by '+short(S-total):short(total-S)+' left')]];
+ $('stats').innerHTML=st.map(s=>`<div><small>${s[0]}</small><b>${s[1]}</b><small>${s[2]}</small></div>`).join('');
+ $('warn').innerHTML=M.w.map(x=>`<div>${x}</div>`).join('');
+ summary=`${M.room?M.rooms+' private rooms':'Dormitory'} on ${M.area} sq ft plot, ${CITY[+$('city').value][0]}\nBuilding ${M.W.toFixed(1)} x ${M.D.toFixed(1)} ft, ${M.floors} floor(s), ${M.beds} beds\nLocal factor ${num('cityFactor',CITY[+$('city').value][1],0.5,2)} (editable estimate)\nEstimate ${inr(total)}, spent ${inr(S)}\n\n`+rows.map(r=>`${r.name}: ${inr(r.qty*(rates[r.id+M.q]??r.def))}`).join('\n');
+ summary+='\n\nPlanning Checks (not compliance certification)\n'+CK.map(c=>`${c[1]}: ${c[0]}`).join('\n')+'\n\nAll dimensions, layouts and construction costs are preliminary estimates. Actual site conditions, structural requirements, local regulations and construction costs must be verified by a qualified architect or engineer before construction.';
+ if(full){plan();draw3()}save()
+}
+FIELDS.forEach(i=>$(i).addEventListener('input',()=>update()));
+$('city').addEventListener('change',()=>{$('cityFactor').value=CITY[+$('city').value][1];update()});
+$('tb').addEventListener('change',e=>{const d=e.target.dataset,v=e.target.value;if(d.r){v===''?delete rates[d.r]:rates[d.r]=Math.max(0,+v)}else{v===''?delete spent[d.s]:spent[d.s]=Math.max(0,+v)}
+ setTimeout(()=>{const a=document.activeElement,k=a&&a.dataset&&(a.dataset.r?['r',a.dataset.r]:a.dataset.s?['s',a.dataset.s]:null);update(false);if(k)document.querySelector(`[data-${k[0]}="${k[1]}"]`)?.focus()},0)});
+[['b2','2'],['b3','3'],['bx','x']].forEach(([b,v])=>$(b).onclick=()=>{view=v;['b2','b3','bx'].forEach(i=>$(i).classList.toggle('on',i===b));$('plan').hidden=v!=='2';$('v3').hidden=v==='2';draw3()});
+let drag;const c=$('c3');c.onpointerdown=e=>{drag=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)};c.onpointerup=c.onpointercancel=()=>drag=null;
+c.onpointermove=e=>{if(!drag)return;az+=(e.clientX-drag[0])*.01;el=Math.min(1.5,Math.max(.25,el+(e.clientY-drag[1])*.006));drag=[e.clientX,e.clientY];draw3()};
+$('zi').onclick=()=>{zoom=Math.min(4,zoom*1.25);draw3()};$('zo').onclick=()=>{zoom=Math.max(.4,zoom/1.25);draw3()};
+$('copy').onclick=()=>navigator.clipboard.writeText(summary).then(()=>$('msg').textContent='Copied.',()=>$('msg').textContent='Copy was blocked by the browser.');
+$('reset').onclick=()=>{spent={};rates={};update();$('msg').textContent='Rates and spending reset.'};
+addEventListener('resize',draw3);
+$('resetplan').onclick=()=>{FIELDS.forEach(i=>{const e=$(i);e.type==='checkbox'?e.checked=DEF[i]:e.value=DEF[i]});update();$('msg').textContent='Plot and design reset.'};update();
+function planImage(){
+ plan();const el=$('plan').querySelector('svg').cloneNode(true),v=el.getAttribute('viewBox').split(' ').map(Number),k=1400/Math.max(v[2],v[3]);
+ el.setAttribute('xmlns','http://www.w3.org/2000/svg');el.setAttribute('width',R(v[2]*k));el.setAttribute('height',R(v[3]*k));el.setAttribute('style','color:#1f2430;font-family:Arial,sans-serif');
+ return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=R(v[2]*k);c.height=R(v[3]*k);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0);ok({w:c.width,h:c.height,bytes:Uint8Array.from(atob(c.toDataURL('image/jpeg',.92).split(',')[1]),x=>x.charCodeAt(0))})};im.onerror=no;im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(el))})
+}
+// Minimal PDF writer: A4 pages, Helvetica text, one JPEG
+function makePdf(pages,img){
+ const enc=s=>Uint8Array.from(s,c=>c.charCodeAt(0)&255),objs=[],n=pages.length,first=6;
+ objs[1]='<</Type/Catalog/Pages 2 0 R>>';
+ objs[2]=`<</Type/Pages/Count ${n}/Kids[${pages.map((p,i)=>first+i*2+' 0 R').join(' ')}]>>`;
+ objs[3]='<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>';
+ objs[4]='<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold/Encoding/WinAnsiEncoding>>';
+ objs[5]=[`<</Type/XObject/Subtype/Image/Width ${img.w}/Height ${img.h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${img.bytes.length}>>\nstream\n`,img.bytes,'\nendstream'];
+ pages.forEach((p,i)=>{objs[first+i*2]=`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 3 0 R/F2 4 0 R>>/XObject<</P 5 0 R>>>>/Contents ${first+i*2+1} 0 R>>`;objs[first+i*2+1]=`<</Length ${p.length}>>\nstream\n${p}\nendstream`});
+ const parts=[],off=[];let len=0;const put=x=>{const b=typeof x==='string'?enc(x):x;parts.push(b);len+=b.length};
+ put('%PDF-1.4\n');for(let i=1;i<objs.length;i++){off[i]=len;put(i+' 0 obj\n');[].concat(objs[i]).forEach(put);put('\nendobj\n')}
+ const x=len;put(`xref\n0 ${objs.length}\n0000000000 65535 f \n`+off.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<</Size ${objs.length}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`);
+ return new Blob(parts,{type:'application/pdf'});
+}
+async function report(){
+ update();const img=await planImage(),pages=[];let p='',y=0;
+ const clean=t=>String(t).replace(/₹/g,'Rs. ').replace(/[—–]/g,'-').replace(/[^\x20-\x7e\xa0-\xff]/g,'?').replace(/[\\()]/g,'\\$&');
+ const text=(x,t,sz=10,b=0)=>p+=`BT /F${b?2:1} ${sz} Tf ${x} ${y} Td (${clean(t)}) Tj ET\n`;
+ const right=(x,t,b)=>{const g=document.createElement('canvas').getContext('2d');g.font=(b?'bold ':'')+'9px Arial,Helvetica';text(x-g.measureText(String(t).replace(/₹/g,'Rs. ')).width,t,9,b)};
+ const line=(t,sz=10,b=0)=>{text(40,t,sz,b);y-=sz*1.6};
+ const wrap=(t,sz=9)=>{let l='';t.split(' ').forEach(w=>{if((l+w).length>105){line(l,sz);l=''}l+=w+' '});if(l)line(l,sz)};
+ const foot=()=>{const a=y;y=30;text(40,'All dimensions, layouts and construction costs are preliminary estimates. Actual site conditions, structural',7);y=20;text(40,'requirements, local regulations and construction costs must be verified by a qualified architect or engineer before construction.',7);y=a};
+ const page=()=>{if(p){foot();pages.push(p)}p='';y=800};
+ page();line(M.room?'Private Rooms - Construction Report':'Dormitory - Construction Report',18,1);
+ line('Date: '+new Date().toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'})+'     Location: '+CITY[+$('city').value][0]+'     Quality: '+['Basic','Standard','Premium'][M.q]);
+ y-=6;line(`Plot: ${M.area} sq ft (${M.pw} x ${M.pd.toFixed(1)} ft). Gaps: front ${M.sf}, rear ${M.sb}, sides ${M.ss} ft.`);
+ line(`Building: ${M.W.toFixed(1)} x ${M.D.toFixed(1)} ft, ${['Ground floor','G + 1','G + 2'][M.floors-1]}, ${R(M.W*M.D*M.floors)} sq ft built-up.`);
+ line(M.room?`${M.rooms} rooms, ${M.beds} beds, ${M.att?'attached':'common'} bathrooms.`:`${M.beds} beds.`);
+ line(`Estimated cost: ${inr(total)}  (likely ${inr(total*.9)} to ${inr(total*1.15)})`,13,1);
+ M.w.forEach(w=>wrap('Note: '+w));
+ line('Typical floor plan',12,1);
+ const k=Math.min(515/img.w,(y-60)/img.h),w=img.w*k,h=img.h*k;p+=`q ${w} 0 0 ${h} ${(595-w)/2} ${y-h} cm /P Do Q\n`;
+ const head=()=>{text(40,'Item',9,1);right(270,'Qty',1);right(330,'Rate',1);right(410,'Estimate',1);right(480,'Spent',1);right(555,'Balance',1);y-=6;p+=`40 ${y} m 555 ${y} l S\n`;y-=14};
+ page();line('Planning Checks (not compliance certification)',14,1);
+ CK.forEach(c=>{if(y<90)page();line(c[0]+' - '+c[1],10,1);wrap(c[2]);y-=4});
+ y-=6;line('Floor-wise areas',12,1);FL.forEach(r=>line(`${r[0]} floor: footprint ${r[1]} sq ft, running total ${r[2]} sq ft, ${M.room?'rooms / beds':'beds'} ${r[3]}, unused ${r[4]} sq ft`,9));
+ page();line('Cost estimate and spending',14,1);head();
+ let S=0;const row=(a,q,r,e,s,b)=>{if(y<70){page();head()}text(40,a,9,b);right(270,q,b);right(330,r,b);right(410,inr(e),b);right(480,inr(s),b);right(555,inr(e-s),b);y-=17};
+ rows.forEach(r=>{const rt=rates[r.id+M.q]??r.def,s=+spent[r.id]||0;S+=s;row(r.name,r.qty.toLocaleString('en-IN'),/fees|cont/.test(r.id)?'-':rt.toLocaleString('en-IN'),r.qty*rt,s)});
+ const other=Object.keys(spent).filter(k=>!rows.some(r=>r.id===k)).reduce((a,k)=>a+(+spent[k]||0),0);if(other){S+=other;row('Spent on items not selected','','',0,other)}
+ p+=`40 ${y+11} m 555 ${y+11} l S\n`;y-=4;row('Total','','',total,S,1);
+ y-=10;if(y<80)page();
+ wrap('Local cost factor used: '+num('cityFactor',1,0.5,2)+' (editable, unverified estimate). Civil and amenity rates are editable planning assumptions unless replaced with local quotations.');
+ wrap('Reference only: CPWD Plinth Area Rates 2025, published July 2025, rates as on 01.04.2025. Hostel 3.0 m floor-height benchmarks: RCC framed Rs. 24,410/sqm (about Rs. 2,268/sq ft); composite Rs. 20,750/sqm (about Rs. 1,928/sq ft). These are not live private-market rates and are not automatically applied because the scope differs from this simplified estimate. Source: cpwd.gov.in/Publication/PLINTH_AREA_RATES_2025.pdf');
+ wrap('Karnataka PWD official portal: Common Schedule of Rates 2026-27 Q2 issue rates effective 04.07.2026; portal checked 26.12.2026. These are item/issue rates, not a single hostel per-sq-ft rate. Source: kpwd.karnataka.gov.in/85/2026-27/en');
+ wrap('Planning estimate only. Amounts are in Indian rupees. Rates are not live quotes. Land, loan interest and utility connection fees are excluded. Ask whether a contractor quote includes GST. The plan is a concept, not a structural drawing: have a licensed architect or engineer approve it and check local building rules before construction.');
+ foot();pages.push(p);return makePdf(pages,img);
+}
+(async()=>{const d=window.claude?await window.claude.use?.('downloads'):{save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}};if(!d)return;const b=$('pdf');b.hidden=false;
+ b.onclick=async()=>{if(!total){$('msg').textContent='Nothing to report yet: fix the plot or room sizes first.';return}b.disabled=true;
+  try{await d.save({filename:'construction-report.pdf',data:await report()});$('msg').textContent='Report saved.'}catch(e){$('msg').textContent=e&&e.code==='declined'?'Download cancelled.':'Could not save the report here. Try opening the page in a browser.'}b.disabled=false}})();
+</script>
+</body>
+</html>
